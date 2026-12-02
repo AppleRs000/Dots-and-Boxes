@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドット＆ボックス</title>
+<style>
+:root{--ink:#1f2a44;--bg:#f4f6fb;--p0:#2563eb;--p1:#c2410c;--card:#fff;--line:#c9d0e0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","BIZ UDPGothic","Yu Gothic",Meiryo,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:640px;margin:0 auto;padding:16px 16px 32px}
+h1{font-size:32px;margin:8px 0 4px;text-align:center;letter-spacing:.02em}
+.lead{text-align:center;margin:0 0 16px}
+.group{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(31,42,68,.12)}
+.group h2{font-size:16px;margin:0 0 10px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1 1 110px;min-height:48px;font:inherit;font-size:17px;font-weight:700;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.seg small{font-size:12px;font-weight:400}
+.emo{display:flex;flex-wrap:wrap;gap:6px}
+.emo button{width:48px;height:48px;font-size:26px;line-height:1;border:2px solid var(--line);background:#fff;border-radius:12px;padding:0}
+.emo button[aria-pressed=true]{border-color:var(--ink);background:#e3e8f6}
+.emo button.other{opacity:.4}
+button{font:inherit;cursor:pointer}
+.primary{display:block;width:100%;min-height:56px;font-size:20px;font-weight:900;border:0;border-radius:14px;background:var(--p0);color:#fff;margin:4px 0 16px}
+.sub{min-height:48px;padding:0 20px;font-size:16px;font-weight:700;border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:12px}
+.rules{background:var(--card);border-radius:16px;padding:12px 16px;box-shadow:0 1px 3px rgba(31,42,68,.12)}
+.rules summary{font-weight:900;font-size:16px;cursor:pointer}
+.rules ol{list-style:none;margin:10px 0 0;padding:0;line-height:1.7}
+
+.scores{display:flex;gap:10px;margin-bottom:8px}
+.card{flex:1 1 0;min-width:0;background:var(--card);border:3px solid transparent;border-radius:14px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 1px 3px rgba(31,42,68,.12)}
+.card .nm{font-weight:900;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .pt{font-weight:900;font-size:28px}
+#c0 .nm,#c0 .pt{color:var(--p0)}
+#c1 .nm,#c1 .pt{color:var(--p1)}
+#c0.active{border-color:var(--p0)}
+#c1.active{border-color:var(--p1)}
+#status{text-align:center;font-weight:900;font-size:18px;margin:6px 0 10px;min-height:28px}
+.boardwrap{position:relative;background:#fff;border-radius:18px;box-shadow:0 2px 8px rgba(31,42,68,.15);padding:6px}
+#board{display:block;width:100%;height:auto;max-height:calc(100dvh - 250px);margin:0 auto;touch-action:manipulation}
+#board.busy .hit{pointer-events:none}
+.dot{fill:var(--ink)}
+.edge{stroke-width:6;stroke-linecap:round}
+.edge.p0{stroke:var(--p0)}
+.edge.p1{stroke:var(--p1)}
+.edge.new{animation:pop .25s ease-out}
+.edge.last{filter:drop-shadow(0 0 3px rgba(250,204,21,.95))}
+@keyframes pop{from{stroke-width:13;opacity:.4}to{stroke-width:6;opacity:1}}
+.hit{stroke:transparent;stroke-width:30;stroke-linecap:round;cursor:pointer}
+.hit:hover{stroke:var(--cur,#2563eb);stroke-opacity:.35}
+.hit.done{pointer-events:none}
+.bx.p0{fill:rgba(37,99,235,.22)}
+.bx.p1{fill:rgba(194,65,12,.22)}
+.bt{font-size:22px;font-weight:900;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.bt.p0{fill:var(--p0)}
+.bt.p1{fill:var(--p1)}
+.ctrl{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.result{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.82);border-radius:18px;padding:16px}
+.rbox{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:18px 20px;text-align:center;max-width:320px;width:100%}
+.rbox h2{margin:0 0 6px;font-size:26px}
+.rbox p{margin:0 0 14px;font-size:20px;font-weight:700}
+.rbox .primary{margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+<section id="menu">
+<h1>ドット＆ボックス</h1>
+<p class="lead">点と点をむすんで、四角形をたくさんつくろう！</p>
+
+<div class="group">
+<h2>だれとあそぶ？</h2>
+<div class="seg" data-key="players">
+<button type="button" data-val="2p">2人でたいせん</button>
+<button type="button" data-val="cpu">CPUとたいせん</button>
+</div>
+</div>
+
+<div class="group cpu-only" hidden>
+<h2>CPUのつよさ</h2>
+<div class="seg" data-key="level">
+<button type="button" data-val="weak">よわい</button>
+<button type="button" data-val="normal">ふつう</button>
+<button type="button" data-val="strong">つよい</button>
+</div>
+</div>
+
+<div class="group cpu-only" hidden>
+<h2>せんこう・こうこう</h2>
+<div class="seg" data-key="first">
+<button type="button" data-val="human">あなたがさき</button>
+<button type="button" data-val="cpu">CPUがさき</button>
+</div>
+</div>
+
+<div class="group">
+<h2>ばんの大きさ（ドットの数）</h2>
+<div class="seg" data-key="size">
+<button type="button" data-val="6">6×6<br><small>ちいさい</small></button>
+<button type="button" data-val="8">8×8<br><small>ふつう</small></button>
+<button type="button" data-val="10">10×10<br><small>おおきい</small></button>
+</div>
+</div>
+
+<div class="group">
+<h2 id="e0t">プレイヤー1のマーク</h2>
+<div class="emo" data-p="0"></div>
+</div>
+
+<div class="group">
+<h2 id="e1t">プレイヤー2のマーク</h2>
+<div class="emo" data-p="1"></div>
+</div>
+
+<button type="button" id="start" class="primary">スタート</button>
+
+<details class="rules" open>
+<summary>ルール</summary>
+<ol>
+<li>① 順番に点と点の間に1本ずつ縦または横の線を引く</li>
+<li>② 四角形（ボックス）を完成させる最後の1本を引いた人は、そのマスを自分の陣地にできる。</li>
+<li>③ 陣地を獲得した人は、もう1本続けて線を引くことができる</li>
+<li>④ 最後に陣地が一番多かった人の勝ち</li>
+</ol>
+</details>
+</section>
+
+<section id="game" hidden>
+<div class="scores">
+<div class="card" id="c0"><span class="nm"></span><span class="pt">0</span></div>
+<div class="card" id="c1"><span class="nm"></span><span class="pt">0</span></div>
+</div>
+<p id="status" aria-live="polite"></p>
+<div class="boardwrap">
+<svg id="board" role="group" aria-label="ドット＆ボックスのばん"></svg>
+<div id="result" class="result" hidden>
+<div class="rbox">
+<h2 id="rTitle"></h2>
+<p id="rScore"></p>
+<button type="button" id="again" class="primary">もういちど</button>
+<button type="button" id="rMenu" class="sub">メニューへ</button>
+</div>
+</div>
+</div>
+<div class="ctrl">
+<button type="button" id="restart" class="sub">さいしょから</button>
+<button type="button" id="toMenu" class="sub">メニューへ</button>
+</div>
+</section>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ===== 盤面データ ===== */
+let D = 6, B = 5, HN = 30, NE = 60, NB = 25;     // ドットD×D / マスB×B / 横線の数 / 辺の数 / マスの数
+const H = (r, c) => r * B + c;                   // 横線 r:0..D-1 c:0..B-1
+const V = (r, c) => HN + r * D + c;              // 縦線 r:0..B-1 c:0..D-1
+let boxE = [], adj = [];
+function setup(n) {                              // ドットの数 n×n で盤面を作りなおす
+  D = n; B = n - 1; HN = D * B; NE = HN * 2; NB = B * B;
+  boxE = []; adj = Array.from({ length: NE }, () => []);
+  for (let r = 0; r < B; r++) for (let c = 0; c < B; c++) {
+    const b = r * B + c;
+    boxE[b] = [H(r, c), H(r + 1, c), V(r, c), V(r, c + 1)];
+    boxE[b].forEach(e => adj[e].push(b));
+  }
+}
+setup(6);
+
+function newState() {
+  return { drawn: new Int8Array(NE), cnt: new Int8Array(NB), own: new Int8Array(NB), score: [0, 0] };
+}
+function clone(s) {
+  return { drawn: s.drawn.slice(), cnt: s.cnt.slice(), own: s.own.slice(), score: s.score.slice() };
+}
+function apply(s, e, p) {
+  s.drawn[e] = p + 1;
+  let done = 0;
+  for (const b of adj[e]) {
+    if (++s.cnt[b] === 4) { s.own[b] = p + 1; s.score[p]++; done++; }
+  }
+  return done;
+}
+const undrawn = s => { const a = []; for (let e = 0; e < NE; e++) if (!s.drawn[e]) a.push(e); return a; };
+const freeEdge = (s, b, except) => boxE[b].find(e => !s.drawn[e] && e !== except);
+function capBoxes(s) { const a = []; for (let b = 0; b < NB; b++) if (s.cnt[b] === 3) a.push(b); return a; }
+const capEdges = s => capBoxes(s).map(b => freeEdge(s, b));
+const isSafe = (s, e) => adj[e].every(b => s.cnt[b] <= 1);
+const safeEdges = s => undrawn(s).filter(e => isSafe(s, e));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ===== CPU ===== */
+// 辺eを引いたあと、相手が連続でとれるマスの数
+function giveCount(s, e, p) {
+  const c = clone(s);
+  apply(c, e, p);
+  const q = 1 - p, before = c.score[q];
+  for (;;) {
+    const caps = capEdges(c);
+    if (!caps.length) break;
+    apply(c, caps[0], q);
+  }
+  return c.score[q] - before;
+}
+
+// 「危険な辺しか残っていない」状態を、鎖(C)と輪(L)に分解する
+function components(s) {
+  const seen = new Uint8Array(NB), comps = [];
+  for (let b = 0; b < NB; b++) {
+    if (s.cnt[b] !== 2 || seen[b]) continue;
+    const group = [b]; seen[b] = 1;
+    for (let i = 0; i < group.length; i++) {
+      const x = group[i];
+      for (const e of boxE[x]) {
+        if (s.drawn[e]) continue;
+        for (const y of adj[e]) {
+          if (y !== x && s.cnt[y] === 2 && !seen[y]) { seen[y] = 1; group.push(y); }
+        }
+      }
+    }
+    const inG = new Set(group), ext = [], shared = [];
+    for (const x of group) for (const e of boxE[x]) {
+      if (s.drawn[e]) continue;
+      const o = adj[e].find(y => y !== x);
+      if (o !== undefined && inG.has(o)) { if (!shared.includes(e)) shared.push(e); }
+      else ext.push(e);
+    }
+    comps.push({ n: group.length, loop: ext.length === 0, ext, shared });
+  }
+  return comps;
+}
+const openEdge = c => (c.loop || c.n === 2) ? c.shared[0] : c.ext[0];
+const cmp = (a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.n - b.n;
+const toItems = comps => comps.map((c, i) => ({ t: c.loop ? 'L' : 'C', n: c.n, i }));
+
+// 手番の人が1つ開けたときの、(自分の得点-相手の得点) の見込み
+function val(c, f) {
+  if (c.t === 'L') return Math.min(-(c.n + f), 8 - c.n + f);
+  if (c.n <= 2) return -(c.n + f);
+  return Math.min(-(c.n + f), 4 - c.n + f);
+}
+const memo = new Map();
+function F(list) {
+  if (!list.length) return 0;
+  const key = list.map(x => x.t + x.n).join(',');
+  if (memo.has(key)) return memo.get(key);
+  let best = -Infinity;
+  for (let i = 0; i < list.length; i++) {
+    if (i > 0 && list[i].t === list[i - 1].t && list[i].n === list[i - 1].n) continue;
+    const rest = list.slice(0, i).concat(list.slice(i + 1));
+    const v = val(list[i], F(rest));
+    if (v > best) best = v;
+  }
+  memo.set(key, best);
+  return best;
+}
+
+function strongSacrifice(s) {
+  const comps = components(s);
+  if (!comps.length) return null;
+  const items = toItems(comps);
+  if (items.length > 14) {
+    items.sort((a, b) => ((a.t === 'L') - (b.t === 'L')) || a.n - b.n);
+    return openEdge(comps[items[0].i]);
+  }
+  const sorted = items.slice().sort(cmp);
+  let best = -Infinity, bi = 0;
+  for (const it of items) {
+    const idx = sorted.findIndex(x => x.t === it.t && x.n === it.n);
+    const rest = sorted.slice(0, idx).concat(sorted.slice(idx + 1));
+    const v = val(it, F(rest));
+    if (v > best) { best = v; bi = it.i; }
+  }
+  return openEdge(comps[bi]);
+}
+
+// 最後のamt個を「全部とる」より「わざと残して主導権をにぎる」ほうが得か
+function worthDoubleDeal(s, p, takeEdges, amt) {
+  const sim = clone(s);
+  takeEdges.forEach(e => apply(sim, e, p));
+  if (capEdges(sim).length) return false;
+  if (safeEdges(sim).length) return false;
+  const comps = components(sim);
+  if (!comps.length) return false;
+  return F(toItems(comps).sort(cmp)) < -amt;
+}
+
+function strongCapture(s, p) {
+  const boxes = capBoxes(s);
+  if (boxes.length === 1) {
+    const a = boxes[0], e1 = freeEdge(s, a);
+    const b = adj[e1].find(x => x !== a);
+    if (b !== undefined && s.cnt[b] === 2) {
+      const e2 = freeEdge(s, b, e1);
+      const c = adj[e2].find(x => x !== b);
+      if ((c === undefined || s.cnt[c] <= 1) && worthDoubleDeal(s, p, [e1, e2], 2)) return e2;
+    }
+    return e1;
+  }
+  if (boxes.length === 2) {
+    const [a1, a2] = boxes;
+    const e1 = freeEdge(s, a1), f1 = freeEdge(s, a2);
+    if (e1 === f1) return e1;
+    const b = adj[e1].find(x => x !== a1);
+    if (b !== undefined && s.cnt[b] === 2) {
+      const e2 = freeEdge(s, b, e1);
+      const c = adj[e2].find(x => x !== b);
+      if (c !== undefined && s.cnt[c] === 2) {
+        const e3 = freeEdge(s, c, e2);
+        if (e3 === f1 && worthDoubleDeal(s, p, [e1, e2, e3], 4)) return e2;
+      }
+    }
+  }
+  return capEdges(s)[0];
+}
+
+function weakMove(s) {
+  const caps = capEdges(s);
+  if (caps.length && Math.random() < 0.5) return pick(caps);
+  return pick(undrawn(s));
+}
+function normalMove(s, p) {
+  const caps = capEdges(s);
+  if (caps.length) return caps[0];
+  const safe = safeEdges(s);
+  if (safe.length) return pick(safe);
+  let best = [], bv = Infinity;
+  for (const e of undrawn(s)) {
+    const v = giveCount(s, e, p);
+    if (v < bv) { bv = v; best = [e]; } else if (v === bv) best.push(e);
+  }
+  return pick(best);
+}
+function strongMove(s, p) {
+  if (capEdges(s).length) return strongCapture(s, p);
+  const safe = safeEdges(s);
+  if (safe.length) return pick(safe);
+  const e = strongSacrifice(s);
+  return e != null ? e : pick(undrawn(s));
+}
+
+/* ===== 画面 ===== */
+const $ = id => document.getElementById(id);
+const LV = { weak: 'よわい', normal: 'ふつう', strong: 'つよい' };
+const sel = { players: '2p', level: 'normal', first: 'human', size: '6' };
+const EMOJI = ['🐶', '🐱', '🐰', '🐼', '🦊', '🐸', '🐧', '🦁', '🐯', '🐵', '⭐', '🌸'];
+const emo = ['🐶', '🐱'];
+const svg = $('board');
+const NS = 'http://www.w3.org/2000/svg';
+const M = 24, W = 480;
+let S = 48;
+let G = null, gid = 0;
+let edgeEl = [], hitEl = [], boxEl = [], textEl = [];
+
+document.querySelectorAll('.seg').forEach(seg => {
+  const key = seg.dataset.key;
+  seg.querySelectorAll('button').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.val === sel[key]));
+    btn.addEventListener('click', () => {
+      sel[key] = btn.dataset.val;
+      seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      syncMenu();
+    });
+  });
+});
+function syncEmoji() {
+  document.querySelectorAll('.emo').forEach(box => {
+    const p = +box.dataset.p;
+    [...box.children].forEach(b => {
+      b.setAttribute('aria-pressed', String(b.textContent === emo[p]));
+      b.classList.toggle('other', b.textContent === emo[1 - p]);
+    });
+  });
+}
+document.querySelectorAll('.emo').forEach(box => {
+  const p = +box.dataset.p;
+  EMOJI.forEach(ch => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = ch;
+    b.addEventListener('click', () => {
+      if (emo[1 - p] === ch) emo[1 - p] = emo[p];   // 同じ絵文字は入れかえ
+      emo[p] = ch;
+      syncEmoji();
+    });
+    box.appendChild(b);
+  });
+});
+function syncMenu() {
+  const cpu = sel.players === 'cpu';
+  document.querySelectorAll('.cpu-only').forEach(el => { el.hidden = !cpu; });
+  $('e0t').textContent = cpu ? 'あなたのマーク' : 'プレイヤー1のマーク';
+  $('e1t').textContent = cpu ? 'CPUのマーク' : 'プレイヤー2のマーク';
+}
+syncMenu();
+syncEmoji();
+
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  parent.appendChild(n);
+  return n;
+}
+
+function buildBoard() {
+  svg.innerHTML = '';
+  S = (W - 2 * M) / (D - 1);
+  const dotR = S > 70 ? 6.4 : S > 55 ? 5.4 : 4.6;
+  svg.setAttribute('viewBox', `0 0 ${W} ${W}`);
+  const gB = el('g', {}, svg), gE = el('g', {}, svg), gH = el('g', {}, svg), gD = el('g', {}, svg);
+  edgeEl = []; hitEl = []; boxEl = []; textEl = [];
+  for (let b = 0; b < NB; b++) {
+    const r = Math.floor(b / B), c = b % B;
+    const x = M + c * S, y = M + r * S;
+    boxEl[b] = el('rect', { x: x + 4, y: y + 4, width: S - 8, height: S - 8, rx: 6, fill: 'none' }, gB);
+    textEl[b] = el('text', { x: x + S / 2, y: y + S / 2 + 1, class: 'bt', style: `font-size:${Math.round(S * 0.52)}px` }, gB);
+  }
+  for (let e = 0; e < NE; e++) {
+    let x1, y1, x2, y2, hx1, hy1, hx2, hy2;
+    if (e < HN) {
+      const r = Math.floor(e / B), c = e % B;
+      x1 = M + c * S; x2 = x1 + S; y1 = y2 = M + r * S;
+      hx1 = x1 + 10; hx2 = x2 - 10; hy1 = hy2 = y1;
+    } else {
+      const k = e - HN, r = Math.floor(k / D), c = k % D;
+      x1 = x2 = M + c * S; y1 = M + r * S; y2 = y1 + S;
+      hx1 = hx2 = x1; hy1 = y1 + 10; hy2 = y2 - 10;
+    }
+    edgeEl[e] = el('line', { x1, y1, x2, y2, class: 'edge', stroke: 'none' }, gE);
+    const h = el('line', { x1: hx1, y1: hy1, x2: hx2, y2: hy2, class: 'hit' }, gH);
+    h.addEventListener('click', () => humanMove(e));
+    hitEl[e] = h;
+  }
+  for (let r = 0; r < D; r++) for (let c = 0; c < D; c++) {
+    el('circle', { cx: M + c * S, cy: M + r * S, r: dotR, class: 'dot' }, gD);
+  }
+}
+
+function paintEdge(e, p) {
+  if (G.lastEdge >= 0) edgeEl[G.lastEdge].classList.remove('last', 'new');
+  const n = edgeEl[e];
+  n.removeAttribute('stroke');
+  n.setAttribute('class', `edge p${p} new last`);
+  hitEl[e].classList.add('done');
+  G.lastEdge = e;
+}
+function paintBoxes() {
+  for (let b = 0; b < NB; b++) {
+    const o = G.s.own[b];
+    if (o && !boxEl[b].dataset.d) {
+      boxEl[b].dataset.d = '1';
+      boxEl[b].setAttribute('class', `bx p${o - 1}`);
+      textEl[b].setAttribute('class', `bt p${o - 1}`);
+      textEl[b].textContent = G.shorts[o - 1];
+    }
+  }
+}
+
+function update() {
+  const s = G.s;
+  for (let p = 0; p < 2; p++) {
+    const card = $('c' + p);
+    card.querySelector('.nm').textContent = G.shorts[p] + ' ' + G.names[p];
+    card.querySelector('.pt').textContent = s.score[p];
+    card.classList.toggle('active', !G.over && G.turn === p);
+  }
+  svg.style.setProperty('--cur', G.turn === 0 ? 'var(--p0)' : 'var(--p1)');
+  let msg = '';
+  if (!G.over) {
+    if (G.cpu && G.turn === G.ai) msg = 'CPUがかんがえています…';
+    else msg = G.names[G.turn] + 'のばん' + (G.bonus ? '　もう1本ひこう！' : '');
+  }
+  $('status').textContent = msg;
+}
+
+function humanMove(e) {
+  if (!G || G.over || G.busy) return;
+  if (G.cpu && G.turn !== G.human) return;
+  play(e);
+}
+
+function play(e) {
+  if (G.over || G.s.drawn[e]) return;
+  const p = G.turn, done = apply(G.s, e, p);
+  paintEdge(e, p);
+  paintBoxes();
+  G.bonus = done > 0;
+  if (G.s.score[0] + G.s.score[1] === NB) { G.over = true; update(); showResult(); return; }
+  if (done === 0) G.turn = 1 - p;
+  update();
+  maybeCPU();
+}
+
+function chooseMove() {
+  const s = G.s, p = G.turn;
+  if (G.level === 'weak') return weakMove(s);
+  if (G.level === 'normal') return normalMove(s, p);
+  return strongMove(s, p);
+}
+function maybeCPU() {
+  G.busy = false; svg.classList.remove('busy');
+  if (G.over || !G.cpu || G.turn !== G.ai) return;
+  G.busy = true; svg.classList.add('busy');
+  const id = G.id;
+  setTimeout(() => {
+    if (!G || G.id !== id || G.over) return;
+    play(chooseMove());
+  }, G.bonus ? 500 : 650);
+}
+
+function showResult() {
+  const [a, b] = G.s.score;
+  let title;
+  if (a === b) title = 'ひきわけ！';
+  else {
+    const w = a > b ? 0 : 1;
+    if (G.cpu) title = w === G.human ? 'あなたの勝ち！' : 'CPUの勝ち…';
+    else title = G.names[w] + 'の勝ち！';
+  }
+  $('rTitle').textContent = title;
+  $('rScore').textContent = `${a} 対 ${b}`;
+  $('result').hidden = false;
+}
+
+function startGame() {
+  gid++;
+  const cpu = sel.players === 'cpu';
+  const human = sel.first === 'human' ? 0 : 1;
+  setup(parseInt(sel.size, 10));
+  const names = ['プレイヤー1', 'プレイヤー2'], shorts = [emo[0], emo[1]];
+  if (cpu) {
+    names[human] = 'あなた'; names[1 - human] = `CPU（${LV[sel.level]}）`;
+    shorts[human] = emo[0]; shorts[1 - human] = emo[1];
+  }
+  G = { id: gid, cpu, level: sel.level, human, ai: 1 - human, s: newState(), turn: 0,
+        over: false, busy: false, bonus: false, lastEdge: -1, names, shorts };
+  $('result').hidden = true;
+  $('menu').hidden = true;
+  $('game').hidden = false;
+  buildBoard();
+  update();
+  maybeCPU();
+}
+function toMenu() {
+  gid++; G = null;
+  $('result').hidden = true;
+  $('game').hidden = true;
+  $('menu').hidden = false;
+}
+
+$('start').addEventListener('click', startGame);
+$('restart').addEventListener('click', startGame);
+$('again').addEventListener('click', startGame);
+$('toMenu').addEventListener('click', toMenu);
+$('rMenu').addEventListener('click', toMenu);
+})();
+</script>
+</body>
+</html>
